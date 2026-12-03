@@ -1,5 +1,5 @@
-import { integer } from "drizzle-orm/gel-core";
-import { pgTable, serial, varchar, boolean, json } from "drizzle-orm/pg-core";
+// Legacy schema. Additive worker/account schema is maintained in migrations/001_jobs.sql.
+import { pgTable, serial, varchar, boolean, json, integer } from "drizzle-orm/pg-core";
 
 export const Users = pgTable("user", {
   id: serial("id").primaryKey(),
