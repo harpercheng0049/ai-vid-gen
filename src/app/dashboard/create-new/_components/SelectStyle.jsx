@@ -5,7 +5,7 @@ import Image from "next/image";
 export default function SelectStyle({ onUserSelect }) {
   const styleOptions = [
     {
-      name: "Realstic",
+      name: "Realistic",
       image: "/style-images/realstic-img.png",
     },
     {
@@ -41,7 +41,7 @@ export default function SelectStyle({ onUserSelect }) {
                   "border-4 border-indigo-400 scale-105"
                 }
                 `}
-            onClick={() => setSelectedOption(item.name)}
+            onClick={() => { setSelectedOption(item.name); onUserSelect("imageStyle", item.name); }}
           >
             <Image
               alt="style-img"

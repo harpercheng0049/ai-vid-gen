@@ -3,29 +3,24 @@ import React, { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import EmptyState from "./_components/EmptyState";
 import Link from "next/link";
-import { VideoData } from "@/configs/schema";
-import { db } from "@/configs/db";
-import { eq } from "drizzle-orm";
+import { api } from "@/lib/api";
 import { useUser } from "@clerk/nextjs";
 import VideoList from "./_components/VideoList";
 
 export default function Dashboard() {
   const [videoList, setVideoList] = useState([]);
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(true);
   const { user } = useUser();
 
   useEffect(() => {
-    user && GetVideoList();
-  }, [user]);
-
-  // Used to Get Users Video
-  const GetVideoList = async () => {
-    const result = await db
-      .select()
-      .from(VideoData)
-      .where(eq(VideoData?.createdBy, user?.primaryEmailAddress?.emailAddress));
-
-    setVideoList(result);
-  };
+    if (!user?.id) return;
+    const controller = new AbortController();
+    api("/api/videos", { signal: controller.signal }).then(setVideoList)
+      .catch(error => { if (!controller.signal.aborted) setError(error.message); })
+      .finally(() => { if (!controller.signal.aborted) setLoading(false); });
+    return () => controller.abort();
+  }, [user?.id]);
 
   return (
     <div className="p-10 mt-5 md:mt-10">
@@ -40,7 +35,9 @@ export default function Dashboard() {
       </div>
 
       {/* Empty State */}
-      {videoList?.length == 0 && (
+      {loading && <p role="status">Loading your videos…</p>}
+      {error && <p role="alert" className="text-red-600">{error}</p>}
+      {!loading && !error && videoList?.length == 0 && (
         <div>
           <EmptyState />
         </div>

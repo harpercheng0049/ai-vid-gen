@@ -3,6 +3,7 @@ import React, { useEffect, useState } from "react";
 import { Thumbnail } from "@remotion/player";
 import RemotionVideo from "./RemotionVideo";
 import PlayerDialog from "./PlayerDialog";
+import { FPS, WIDTH, HEIGHT, getDurationFrames } from "@/lib/video-contract.mjs";
 
 function VideoList({ videoList }) {
   const [openPlayDialog, setOpenPlayDialog] = useState(false);
@@ -20,22 +21,23 @@ function VideoList({ videoList }) {
         >
           <Thumbnail
             component={RemotionVideo}
-            compositionWidth={250}
-            compositionHeight={360}
-            frameToDisplay={30}
-            durationInFrames={120}
-            fps={30}
+            compositionWidth={WIDTH}
+            compositionHeight={HEIGHT}
+            frameToDisplay={Math.min(30, getDurationFrames(video) - 1)}
+            durationInFrames={getDurationFrames(video)}
+            fps={FPS}
             style={{
               borderRadius: 15,
+              width: 250,
+              aspectRatio: "9/16",
             }}
             inputProps={{
               ...video,
-              setDurationInFrame: () => {},
             }}
           />
         </div>
       ))}
-      <PlayerDialog playVideo={openPlayDialog} videoId={videoId} />
+      <PlayerDialog playVideo={openPlayDialog} videoId={videoId} onClose={() => setOpenPlayDialog(false)} />
     </div>
   );
 }
