@@ -1,0 +1,68 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { testDatabase, identity, input } from "./helpers.mjs";
+
+test("accounts, ownership, atomic credits, idempotency, refunds, leases and rate limits", async t => {
+  const { db, pool, repository: r } = await testDatabase();
+  t.after(() => db.close());
+  const account = await r.account(identity("alice"));
+  await r.account(identity("bob"));
+  assert.equal(account.credits, 30);
+  assert.equal((await r.account(identity("alice"))).credits, 30);
+  const key = randomUUID();
+  const repeated = await Promise.all([r.enqueue("alice", key, input), r.enqueue("alice", key, input)]);
+  assert.equal(repeated[0].id, repeated[1].id);
+  assert.equal((await r.account(identity("alice"))).credits, 20);
+  await assert.rejects(r.enqueue("alice", key, { ...input, topic: "Different topic" }), { status: 409 });
+  await assert.rejects(r.enqueue("alice", randomUUID(), input), { status: 409 });
+  await assert.rejects(r.job("bob", repeated[0].id), { status: 404 });
+  const job = await r.claim();
+  assert.equal(job.status, "running");
+  assert.equal(await r.claim(), undefined);
+  await r.checkpoint(job, "images", { script: ["saved"] });
+  await r.fail(job, "test failure");
+  await r.fail(job, "duplicate failure");
+  assert.equal((await r.account(identity("alice"))).credits, 30);
+  await r.retry("alice", job.id);
+  await r.retry("alice", job.id);
+  assert.equal((await r.account(identity("alice"))).credits, 20);
+  const resumed = await r.claim();
+  assert.deepEqual(resumed.result.script, ["saved"]);
+  await assert.rejects(r.checkpoint(job, "stale", {}), { status: 409 });
+  await r.fail(job, "stale worker cannot refund");
+  assert.equal((await r.account(identity("alice"))).credits, 20);
+  const video = { script: [], captions: [], imageList: [], audioFileUrl: "/test.wav", sceneTimings: [], durationSeconds: 1, exportPath: "/test.mp4" };
+  const id = await r.complete(resumed, video);
+  await assert.rejects(r.video("bob", id), { status: 404 });
+  assert.equal((await r.listVideos("alice")).length, 1);
+  await assert.rejects(r.complete(resumed, video), { status: 409 });
+  await r.fail(resumed, "cannot refund a completed job");
+  assert.equal((await r.account(identity("alice"))).credits, 20);
+  await pool.query("UPDATE accounts SET credits=9 WHERE id='bob'");
+  await assert.rejects(r.enqueue("bob", randomUUID(), input), { status: 402 });
+  await pool.query("UPDATE accounts SET credits=10 WHERE id='bob'");
+  const bob = await r.enqueue("bob", randomUUID(), input);
+  assert.equal((await r.account(identity("bob"))).credits, 0);
+  const claimed = await r.claim();
+  await pool.query("UPDATE video_jobs SET lease_until=now()-interval '1 second' WHERE id=$1", [bob.id]);
+  const reclaimed = await r.claim();
+  assert.notEqual(reclaimed.lease_token, claimed.lease_token);
+  await assert.rejects(r.heartbeat(claimed.id, claimed.lease_token), { status: 409 });
+  await r.fail(reclaimed, "expired attempt");
+  for (let i = 0; i < 4; i++) { await r.retry("bob", bob.id); await r.fail(await r.claim(), "failure"); }
+  await assert.rejects(r.retry("bob", bob.id), { status: 429 });
+  assert.equal((await r.account(identity("bob"))).credits, 10);
+});
+
+test("legacy credits and videos are adopted once; ambiguous accounts are rejected", async t => {
+  const { db, pool, repository: r } = await testDatabase();
+  t.after(() => db.close());
+  await pool.query('INSERT INTO "user"(name,email,credits) VALUES($1,$2,$3)', ["legacy", "old@example.test", 17]);
+  await pool.query('INSERT INTO "videoData"(script,"audioFileUrl",captions,"createdBy") VALUES($1,$2,$3,$4)', ["[]", "https://example.test/audio", "[]", "old@example.test"]);
+  assert.equal((await r.account({ ...identity("old"), id: "new-clerk-id" })).credits, 17);
+  assert.equal((await r.listVideos("new-clerk-id")).length, 1);
+  await assert.rejects(r.account({ ...identity("old"), id: "another-id" }), { status: 409 });
+  await pool.query('INSERT INTO "user"(name,email) VALUES($1,$2),($1,$2)', ["duplicate", "dup@example.test"]);
+  await assert.rejects(r.account(identity("dup")), { status: 409 });
+});
