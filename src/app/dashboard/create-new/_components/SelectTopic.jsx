@@ -24,11 +24,11 @@ export default function SelectTopic({ onUserSelect }) {
   return (
     <div>
       <h2 className="font-medium text-xl">Content</h2>
-      <p className="text-gray-500">What's the topic of your video?</p>
+      <p className="text-gray-500">What&apos;s the topic of your video?</p>
       <Select
         onValueChange={(value) => {
           setSelectedOption(value);
-          value != "Custom Prompt" && onUserSelect("topic", value);
+          onUserSelect("topic", value === "Custom Prompt" ? "" : value);
         }}
       >
         <SelectTrigger className="w-full mt-2 p-6 text-lg">
@@ -46,6 +46,7 @@ export default function SelectTopic({ onUserSelect }) {
       {selectedOption == "Custom Prompt" && (
         <Textarea
           className="mt-3"
+          maxLength={500}
           onChange={(e) => onUserSelect("topic", e.target.value)}
           placeholder="Write prompt on which you want to generate video"
         />

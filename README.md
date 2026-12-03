@@ -1,5 +1,7 @@
 這是一個使用 [`create-next-app`](https://github.com/vercel/next.js/tree/canary/packages/create-next-app) 建立的 [Next.js](https://nextjs.org) 專案。
 
+> 2026 維護版：請先閱讀 [操作與部署文件](./OPERATIONS.md) 及 [修復任務清單](./TASKS.md)。目前需要先執行資料庫 migration，並同時啟動 Next.js 與背景 worker；只執行 `npm run dev` 不會處理影片生成。
+
 ## 🚀 開始使用
 
 首先，啟動開發伺服器：
@@ -18,7 +20,7 @@ bun dev
 
 你可以從修改 `app/page.js` 開始編輯這個頁面。儲存後頁面會自動更新。
 
-本專案使用 [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) 自動優化並載入 Vercel 推出的字體 [Geist](https://vercel.com/font)。
+本專案使用系統字體，建置不需要連線下載 Google Fonts。
 
 ## 📚 延伸學習
 
@@ -31,7 +33,7 @@ bun dev
 
 ## ☁️ 使用 Vercel 部署
 
-部署 Next.js 專案最簡單的方式是使用 [Vercel 平台](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme)，這是 Next.js 的開發團隊所打造。
+網站可部署至支援 Next.js 的平台；影片背景 worker 需要獨立常駐程序，以及與網站共享的持久化素材儲存。完整條件請見 [操作與部署文件](./OPERATIONS.md)。
 
 更多部署細節請參考官方文件：[Next.js 部署教學](https://nextjs.org/docs/app/building-your-application/deploying)
 

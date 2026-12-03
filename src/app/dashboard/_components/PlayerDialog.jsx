@@ -1,105 +1,38 @@
 "use client";
-import React, { useEffect, useState } from "react";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import { useEffect, useState } from "react";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Player } from "@remotion/player";
 import RemotionVideo from "./RemotionVideo";
 import { Button } from "@/components/ui/button";
-import { VideoData } from "@/configs/schema";
-import { db } from "@/configs/db";
-import { eq } from "drizzle-orm";
-import { useRouter } from "next/navigation";
-import { toast } from "sonner";
+import { api } from "@/lib/api";
+import { FPS, WIDTH, HEIGHT, getDurationFrames } from "@/lib/video-contract.mjs";
 
-function PlayerDialog({ playVideo, videoId, onClose }) {
-  const [openDialog, setOpenDialog] = useState(false);
-  const [videoData, setVideoData] = useState();
-  const [durationInFrame, setDurationInFrame] = useState(100);
-  const router = useRouter();
-
+export default function PlayerDialog({ playVideo, videoId, onClose }) {
+  const [open, setOpen] = useState(false);
+  const [video, setVideo] = useState(null);
+  const [error, setError] = useState("");
   useEffect(() => {
-    setOpenDialog(!!playVideo);
-    videoId && GetVideoData();
+    setOpen(!!playVideo);
+    if (!playVideo || !videoId) return;
+    setVideo(null); setError("");
+    const controller = new AbortController();
+    api(`/api/videos/${videoId}`, { signal: controller.signal }).then(setVideo)
+      .catch(error => { if (!controller.signal.aborted) setError(error.message); });
+    return () => controller.abort();
   }, [playVideo, videoId]);
-
-  const GetVideoData = async () => {
-    const result = await db
-      .select()
-      .from(VideoData)
-      .where(eq(VideoData.id, videoId));
-
-    if (result?.[0]) {
-      setVideoData(result[0]);
-    }
-  };
-
-  const handleClose = () => {
-    setOpenDialog(false);
-    if (typeof onClose === "function") {
-      onClose(); // 通知父層清除狀態
-    }
-  };
-
-  return (
-    <Dialog
-      open={openDialog}
-      onOpenChange={(isOpen) => !isOpen && handleClose()}
-    >
-      <DialogContent className="bg-white flex flex-col items-center">
-        <DialogHeader>
-          <DialogTitle className="text-3xl font-bold my-5">
-            Your video is ready
-          </DialogTitle>
-          <DialogDescription>
-            Preview and export your generated video below.
-          </DialogDescription>
-        </DialogHeader>
-
-        {videoData?.audioFileUrl && (
-          <Player
-            component={RemotionVideo}
-            durationInFrames={Number(durationInFrame.toFixed(0))}
-            compositionWidth={300}
-            compositionHeight={450}
-            fps={30}
-            controls={true}
-            inputProps={{
-              ...videoData,
-              setDurationInFrame: (frameValue) =>
-                setDurationInFrame(frameValue),
-            }}
-          />
-        )}
-
-        <div className="flex gap-4 mt-4">
-          <Button
-            onClick={() => {
-              router.replace("/dashboard");
-              setOpenDialog(false);
-            }}
-            className="bg-gray-200 hover:bg-gray-300 text-gray-600"
-          >
-            Cancel
-          </Button>
-          <Button
-            className="bg-indigo-400 hover:bg-indigo-500"
-            onClick={() => {
-              toast(
-                "Export is currently unavailable due to hosting restrictions."
-              );
-            }}
-          >
-            Export
-          </Button>
-        </div>
-      </DialogContent>
-    </Dialog>
-  );
+  const close = () => { setOpen(false); onClose?.(); };
+  return <Dialog open={open} onOpenChange={value => { if (!value) close(); }}>
+    <DialogContent className="bg-white flex flex-col items-center">
+      <DialogHeader><DialogTitle>Your video</DialogTitle><DialogDescription>Preview your video and download an MP4.</DialogDescription></DialogHeader>
+      {error && <p role="alert">{error}</p>}
+      {!video && !error && <p role="status">Loading…</p>}
+      {video && <Player component={RemotionVideo} durationInFrames={getDurationFrames(video)}
+        compositionWidth={WIDTH} compositionHeight={HEIGHT} fps={FPS} controls inputProps={video}
+        style={{ width: "min(100%, 270px)", aspectRatio: "9/16" }} />}
+      <div className="flex gap-4 mt-4"><Button variant="outline" onClick={close}>Close</Button>
+        {video?.exportPath && <Button asChild><a href={video.exportPath} download="ai-video.mp4">Download MP4</a></Button>}
+      </div>
+      {video && !video.exportPath && <p className="text-sm text-gray-500">This older video has no exported MP4. New videos include a download.</p>}
+    </DialogContent>
+  </Dialog>;
 }
-
-export default PlayerDialog;

@@ -1,92 +1,31 @@
 "use client";
-import React, { useEffect } from "react";
-import {
-  AbsoluteFill,
-  Sequence,
-  useVideoConfig,
-  Img,
-  Audio,
-  useCurrentFrame,
-  interpolate,
-} from "remotion";
+import React from "react";
+import { AbsoluteFill, Sequence, Img, Audio, useCurrentFrame, interpolate } from "remotion";
+import { FPS, getSceneFrames } from "../../../lib/video-contract.mjs";
 
-function RemotionVideo({
-  script,
-  imageList,
-  audioFileUrl,
-  captions,
-  setDurationInFrame,
-}) {
-  const { fps } = useVideoConfig();
+export default function RemotionVideo(props) {
   const frame = useCurrentFrame();
-
-  // 安全計算總影片長度（最後一段字幕的結尾時間）
-  const durationInFrames =
-    (captions?.[captions.length - 1]?.end / 1000) * fps || 0;
-
-  // 用 useEffect 通知父層影片總時長（只在 mount 時執行）
-  useEffect(() => {
-    if (setDurationInFrame && durationInFrames > 0) {
-      setDurationInFrame(durationInFrames);
-    }
-  }, [durationInFrames, setDurationInFrame]);
-
-  // 取得目前時間點應該顯示的字幕內容
-  const getCurrentCaptions = () => {
-    const currentTime = (frame / fps) * 1000;
-    const currentCaption = captions.find(
-      (word) => currentTime >= word.start && currentTime <= word.end
-    );
-    return currentCaption?.text || "";
-  };
-
-  // 若必要資料未就緒，不顯示影片
-  if (!script || !captions || !imageList || !audioFileUrl) {
-    return null;
-  }
-
-  return (
-    <AbsoluteFill className="bg-gray-900">
-      {imageList.map((item, index) => {
-        const durationPerImage = durationInFrames / imageList.length;
-        const startTime = index * durationPerImage;
-
-        // 加入圖片縮放動畫（交錯）
-        const scale = interpolate(
-          frame,
-          [
-            startTime,
-            startTime + durationPerImage / 2,
-            startTime + durationPerImage,
-          ],
-          index % 2 === 0 ? [1, 1.1, 1] : [1.1, 1, 1.1],
-          { extrapolateLeft: "clamp", extrapolateRight: "clamp" }
-        );
-
-        return (
-          <Sequence
-            key={index}
-            from={startTime - 30}
-            durationInFrames={durationPerImage + 30}
-          >
-            <Img
-              src={item}
-              style={{
-                width: "100%",
-                height: "100%",
-                objectFit: "cover",
-                transform: `scale(${scale})`,
-              }}
-            />
-            <div className="absolute bottom-0 w-full h-[150px] text-white flex items-center justify-center">
-              <h2 className="text-xl">{getCurrentCaptions()}</h2>
-            </div>
-          </Sequence>
-        );
-      })}
-      <Audio src={audioFileUrl} />
+  const { script, imageList, audioFileUrl, captions } = props;
+  if (!script?.length || !captions?.length || !imageList?.length || !audioFileUrl) return null;
+  const scenes = getSceneFrames(props);
+  const ms = frame / FPS * 1000;
+  const index = captions.findIndex(word => ms >= word.start && ms < word.end);
+  const groupStart = Math.floor(Math.max(0, index) / 5) * 5;
+  const words = index < 0 ? [] : captions.slice(groupStart, groupStart + 5);
+  return <AbsoluteFill style={{ backgroundColor: "#111827" }}>
+    {imageList.map((src, i) => {
+      const scene = scenes[i];
+      const scale = interpolate(frame, [scene.from, scene.from + scene.durationInFrames], [1, 1.08], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+      return <Sequence key={i} from={scene.from} durationInFrames={scene.durationInFrames}>
+        <Img src={src} style={{ width: "100%", height: "100%", objectFit: "cover", transform: `scale(${scale})` }} />
+      </Sequence>;
+    })}
+    <AbsoluteFill style={{ justifyContent: "flex-end", alignItems: "center", padding: "0 36px 120px" }}>
+      {words.length > 0 && <div style={{ color: "white", backgroundColor: "rgba(0,0,0,.72)", borderRadius: 16,
+        padding: "16px 24px", fontFamily: "Arial, sans-serif", fontSize: 42, fontWeight: 700, lineHeight: 1.3, textAlign: "center" }}>
+        {words.map((word, i) => <span key={i} style={{ color: groupStart + i === index ? "#fde047" : "white" }}>{word.text}{" "}</span>)}
+      </div>}
     </AbsoluteFill>
-  );
+    <Audio src={audioFileUrl} />
+  </AbsoluteFill>;
 }
-
-export default RemotionVideo;

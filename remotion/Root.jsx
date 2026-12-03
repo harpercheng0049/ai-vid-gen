@@ -1,20 +1,10 @@
-import RemotionVideo from "@/app/dashboard/_components/RemotionVideo";
 import React from "react";
 import { Composition } from "remotion";
+import RemotionVideo from "../src/app/dashboard/_components/RemotionVideo";
+import { FPS, WIDTH, HEIGHT, getDurationFrames } from "../src/lib/video-contract.mjs";
 
-function RemotionRoot() {
-  return (
-    <>
-      <Composition
-        id="Empty"
-        component={RemotionVideo}
-        durationInFrames={60}
-        fps={30}
-        width={1280}
-        height={720}
-      />
-    </>
-  );
+export default function RemotionRoot() {
+  return <Composition id="ShortVideo" component={RemotionVideo} fps={FPS} width={WIDTH} height={HEIGHT}
+    durationInFrames={30} defaultProps={{ script: [], captions: [], imageList: [], audioFileUrl: "", durationSeconds: 1 }}
+    calculateMetadata={({ props }) => ({ durationInFrames: getDurationFrames(props) })} />;
 }
-
-export default RemotionRoot;
