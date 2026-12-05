@@ -4,6 +4,7 @@ import { transcriptWords } from "./providers.mjs";
 import { mediaUrl } from "./storage.mjs";
 import { AppError } from "./errors.mjs";
 import { imageFormat } from "./cloudflare-images.mjs";
+import { styledImagePrompt } from "./image-style.mjs";
 
 export async function mapLimited(items, limit, fn) {
   let next = 0, failure;
@@ -75,15 +76,17 @@ export async function runJob(job, { repository, providers, storage, render, asse
     await mapLimited(state.script, 2, async (scene, i) => {
       assertLease();
       if (state.images[i]) return;
+      // Enforce the user's style even when a saved Gemini prompt omits it.
+      const prompt = styledImagePrompt(scene.imagePrompt, job.input.imageStyle);
       let bytes;
       if (providers.imageProvider === "cloudflare") {
         // Synchronous generation: checkpoint the saved asset, never invent a polling ID.
         // Replicate IDs from an earlier failed attempt are not sent to Cloudflare.
-        bytes = await providers.generateImage(scene.imagePrompt);
+        bytes = await providers.generateImage(prompt);
         state.predictions[i] = null;
       } else {
         if (!state.predictions[i]) {
-          const prediction = await providers.submitImage(scene.imagePrompt);
+          const prediction = await providers.submitImage(prompt);
           state.predictions[i] = prediction.id;
           await save("images");
         }

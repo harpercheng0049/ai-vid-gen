@@ -20,7 +20,11 @@ test("failed image resumes saved steps, refunds once, and finishes with a downlo
     audio: async () => { calls.audio++; return wav(0.5); },
     submitCaption: async () => { calls.caption++; return { id: "transcript" }; },
     caption: async () => ({ status: "completed", words: [{ text: "Hello", start: 0, end: 300 }] }),
-    submitImage: async () => ({ id: `prediction-${calls.images++}` }),
+    submitImage: async prompt => {
+      assert.match(prompt, /Stylized 3D animated feature-film artwork/);
+      assert.match(prompt, /Scene: (Moon|Stars)/);
+      return { id: `prediction-${calls.images++}` };
+    },
     image: async id => ({ status: failImage && id === "prediction-1" ? "failed" : "succeeded", output: "image" }),
     imageBytes: async () => png,
   };
@@ -66,8 +70,9 @@ test("Cloudflare migration reuses saved stages, refunds quota failure, resumes J
   const calls = [];
   const jpeg = Buffer.from("ffd8ffe00000ffd9", "hex");
   const providers = { imageProvider: "cloudflare", generateImage: async prompt => {
+    assert.match(prompt, /Stylized 3D animated feature-film artwork/);
     calls.push(prompt);
-    if (prompt === "Stars" && quotaFailure) throw new AppError(502, "Cloudflare quota reached");
+    if (prompt.includes("Scene: Stars") && quotaFailure) throw new AppError(502, "Cloudflare quota reached");
     return jpeg;
   } };
   const render = async props => {
@@ -80,7 +85,10 @@ test("Cloudflare migration reuses saved stages, refunds quota failure, resumes J
   quotaFailure = false;
   await repository.retry(owner.id, queued.id);
   const id = await runJob(await repository.claim(), { repository, providers, storage, render });
-  assert.deepEqual(calls, ["Moon", "Stars", "Stars"]);
+  assert.equal(calls.length, 3);
+  assert.match(calls[0], /Scene: Moon/);
+  assert.match(calls[1], /Scene: Stars/);
+  assert.equal(calls[1], calls[2]);
   assert.equal((await repository.account(identity(owner.id))).credits, 20);
   const video = await repository.video(owner.id, id);
   assert.ok(video.imageList.every(url => url.endsWith(".jpg")));
