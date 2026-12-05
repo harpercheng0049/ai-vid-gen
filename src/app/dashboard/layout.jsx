@@ -1,18 +1,18 @@
 "use client";
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import Header from "./_components/Header";
 import SideNav from "./_components/SideNav";
 import { UserDetailContext } from "../_context/UserDetailContext";
 import { useUser } from "@clerk/nextjs";
 import { api } from "@/lib/api";
 import { toast } from "sonner";
-import { Menu, X } from "lucide-react";
-
+import { Menu } from "lucide-react";
+import { Dialog, DialogTrigger, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import s from "@/app/studio.module.css";
 export default function DashboardLayout({ children }) {
   const [userDetail, setUserDetail] = useState(null);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const { user } = useUser();
-
   useEffect(() => {
     if (!user?.id) return;
     const controller = new AbortController();
@@ -21,36 +21,17 @@ export default function DashboardLayout({ children }) {
     });
     return () => controller.abort();
   }, [user?.id]);
-
-  return (
-    <UserDetailContext.Provider value={{ userDetail, setUserDetail }}>
-        <div>
-          <div className="hidden md:block h-screen bg-white fixed mt-[65px] w-64">
-            <SideNav />
-          </div>
-
-          <div className="md:hidden fixed top-20 left-4 z-50">
-            <button onClick={() => setIsMenuOpen(true)}>
-              <Menu className="size-8 text-gray-700" />
-            </button>
-          </div>
-
-          {isMenuOpen && (
-            <div className="md:hidden fixed top-20 right-5 inset-0 z-50 bg-white">
-              <div className="flex justify-end">
-                <button onClick={() => setIsMenuOpen(false)}>
-                  <X className="size-8 text-gray-600" />
-                </button>
-              </div>
-              <SideNav onLinkClick={() => setIsMenuOpen(false)} />
-            </div>
-          )}
-
-          <div>
-            <Header />
-            <div className="md:ml-64 p-10">{children}</div>
-          </div>
-        </div>
-    </UserDetailContext.Provider>
-  );
+  return <UserDetailContext.Provider value={{ userDetail, setUserDetail }}>
+    <div className={s.shell}>
+      <Header menuTrigger={<Dialog open={isMenuOpen} onOpenChange={setIsMenuOpen}>
+        <DialogTrigger asChild><button className={s.mobileToggle} aria-label="Open navigation"><Menu /></button></DialogTrigger>
+        <DialogContent className={`${s.dialog} ${s.mobileDialog}`}>
+          <DialogTitle>Your studio</DialogTitle><DialogDescription>Choose where to go next.</DialogDescription>
+          <SideNav onLinkClick={() => setIsMenuOpen(false)} />
+        </DialogContent>
+      </Dialog>} />
+      <aside className={s.sidebar}><SideNav /></aside>
+      <main className={s.main}>{children}</main>
+    </div>
+  </UserDetailContext.Provider>;
 }
