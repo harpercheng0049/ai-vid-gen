@@ -58,3 +58,18 @@
 2026-12-04 最後驗證完成：使用者重新登入原帳號並確認影片正常播放。瀏覽器影片預覽顯示 0:12；實際點擊 Download MP4，成功下載至 `C:/Users/User/Downloads/ai-video.mp4`，4,876,835 bytes，SHA-256 與伺服器已完整解碼驗證的 MP4 相同。頁面顯示餘額 0，符合此次續跑扣除原先退回的 10 點。Cloudflare 遷移與原始第 12 項均已勾選。
 
 目前原始清單：12／12 項已驗證完成。歷史紀錄中的 Replicate 帳務阻礙已由改接 Cloudflare 解決；不代表 Replicate 帳戶已恢復。
+
+## 資安複查（2026-12-05）
+
+- [x] 套件漏洞：初始 npm audit 為 10 個受影響套件（critical 1、high 8、low 1）；更新後為 0。cross-spawn 更新至 7.1.2、websocket-driver 至 0.8.3、minimatch 至 11.0.10；Tailwind 更新至 4.3.5，移除舊 oxide 的 tar 依賴。以 npm overrides 將 ws 統一為 8.23.1，Remotion 仍維持 4.0.547，未採用 audit 建議的重大降版。
+- [x] 寫入請求來源：建立／重試工作現在拒絕缺少 Origin、opaque/null Origin、外部網站及同站不同子網域請求。正常來源與反向代理的 APP_ORIGIN 情境通過測試。這是防禦缺口修補，未宣稱已證實登入 session 可被跨站利用。
+- [x] JSON 解析：嚴格比對 application/json，不接受類似名稱或夾帶該字串的其他媒體類型；串流超過 8 KiB 會取消讀取，即使 Content-Length 謊報較小也會拒絕。
+- [x] 安全標頭：HTTP 實測驗證 nosniff、DENY、frame-ancestors、Referrer-Policy，並移除 X-Powered-By；另設定 camera、microphone、geolocation 禁用。CSP 僅涵蓋框架嵌入、base-uri 與 object-src，並非完整的 script-src nonce 政策。
+- [x] 權限與輸入：所有 API 有伺服器登入驗證，repository 以登入者 ID 限制影片／工作／媒體。隔離測試覆蓋其他帳號拒絕存取、扣點與退款冪等、重試頻率、路徑穿越、錯誤訊息去敏；新增測試確認 Replicate 私有／偽冒下載網址在連線前遭拒絕。
+- [x] 秘密掃描：99 個追蹤檔案的文字檔掃描未命中目前秘密或指定憑證特徵；正式建置的 42 個前端 JS 亦為 0 命中。掃描 196 個 Git 歷史文字 blob，發現原 drizzle.config.js 的歷史資料庫憑證；未發現目前環境秘密的精確值。掃描使用特徵與精確值比對，非所有秘密格式的完整偵測。
+- [x] 舊資料庫憑證：唯讀實測確認目標相同、密碼已更換，新憑證可連線，舊憑證以 PostgreSQL 28P01 拒絕。Git 歷史仍保留舊值；未重寫任何共享分支歷史。
+- [x] 回歸驗證：完整 lint、16 項自動測試、production build、7 個 HTTP 路徑與安全標頭檢查通過；本機測試素材匯出 MP4 成功（53,818 bytes）。未生成付費 AI 內容、未修改正式帳戶或影片資料。
+
+檢查範圍為本機程式、相依套件、Git 歷史、隔離資料庫測試、本機 production HTTP 及 Neon 憑證失效驗證；未檢查正式部署平台、雲端 IAM／Firebase bucket 規則、第三方帳戶設定或舊部署快取。現有舊影片仍可能使用外部公開素材 URL，不能由新媒體 API 追溯撤銷；公開註冊的 30 點贈額也仍屬每帳號配額，沒有跨帳號的全域費用上限。正式公開服務前應另核對這兩項及供應商額度。
+
+套件公告參考：[cross-spawn Windows 命令注入](https://github.com/advisories/GHSA-ghv9-86vm-4v8m)、[ws 記憶體耗盡](https://github.com/advisories/GHSA-37g9-w4hg-h9qr)、[tar 資源耗盡](https://github.com/advisories/GHSA-7c32-79xj-j3jp)。
