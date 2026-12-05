@@ -1,21 +1,6 @@
-import { SignUp } from '@clerk/nextjs'
-import Image from "next/image";
-
+import { SignUp } from "@clerk/nextjs";
+import AuthScreen from "@/app/_components/AuthScreen";
+import { clerkAppearance } from "@/app/_components/clerkAppearance";
 export default function Page() {
-  return (
-      <div className="grid grid-cols-1 md:grid-cols-2 h-screen bg-indigo-50">
-        <div className="relative h-full w-full">
-          <Image
-            src="/sign_in_img.png"
-            alt="login"
-            fill
-            className="object-cover" 
-            priority
-          />
-        </div>
-        <div className="flex justify-center items-center">
-          <SignUp />
-        </div>
-      </div>
-    )
+  return <AuthScreen signup><SignUp appearance={{ ...clerkAppearance, elements: { rootBox: { width: "100%" }, cardBox: { width: "100%", boxShadow: "none" }, card: { border: "1px solid #ffffff18" } } }} /></AuthScreen>;
 }
