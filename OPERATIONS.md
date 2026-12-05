@@ -26,7 +26,7 @@ npm run worker
 - `IMAGE_PROVIDER=cloudflare`（預設）：透過伺服器 REST API 呼叫固定模型 `@cf/black-forest-labs/flux-1-schnell`，使用 4 steps。設定 `CLOUDFLARE_ACCOUNT_ID`、`CLOUDFLARE_API_TOKEN`，Token 僅需目標帳戶的 Workers AI 權限。金鑰只存在伺服器。
 - Cloudflare Workers Free 每日有 10,000 Neurons 免費額度，台灣時間上午 8 點重置；額度不足時請求失敗，工作退款並保留完成步驟，不會自動改用 Replicate。Workers Paid 超額可能計費，應在 Cloudflare 訂閱頁確認方案。規則來源：https://developers.cloudflare.com/workers-ai/platform/pricing/ 。其他語音／字幕／腳本服務另計。
 - `IMAGE_PROVIDER=replicate`：選用舊圖片供應商，需 `REPLICATE_API_TOKEN`、`REPLICATE_MODEL`；模型必須包含固定版本雜湊。只有明確選擇此值才使用 Replicate，沒有自動付費備援。
-- `APP_ORIGIN`：部署網站的完整 origin，用於寫入請求的來源驗證。
+- `APP_ORIGIN`：部署網站的完整 origin（包含通訊協定與連接埠），用於寫入請求的來源驗證。建立／重試影片必須帶相符的 `Origin`；缺少、`null` 或跨站來源會回傳 403。瀏覽器會自動提供此標頭；命令列用戶端需明確設定。更換本機連接埠或部署網域後，須同步更新這個設定並重啟網站。
 - `MEDIA_STORAGE=local`、`MEDIA_DIR`：預設素材存放於私有 `.data/media`，只能透過登入後的擁有者 API 讀取。web 與 worker 必須共用同一個持久化磁碟。
 - `MEDIA_STORAGE=firebase`：選用 Firebase Admin，需 `FIREBASE_STORAGE_BUCKET` 與 ADC 身分的儲存權限。此模式仍透過後端檢查擁有者後提供素材，不依賴公開寫入規則。
 
