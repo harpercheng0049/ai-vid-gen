@@ -1,14 +1,9 @@
-import React from "react";
-import { Button } from "@/components/ui/button";
+import { Clapperboard, ArrowUpRight } from "lucide-react";
 import Link from "next/link";
-
+import s from "@/app/studio.module.css";
 export default function EmptyState() {
-  return (
-    <div className="p-5 py-32 flex items-center flex-col mt-10 border-2 border-dashed">
-      <h2 className="mb-2">You don't have any video created</h2>
-      <Link href={"/dashboard/create-new"}>
-        <Button className="cursor-pointer mt-2">Create New Video</Button>
-      </Link>
-    </div>
-  );
+  return <div className={s.empty}><Clapperboard aria-hidden="true" />
+    <h2>Every filmmaker starts with an idea.</h2><p className={s.muted}>Your collection is a blank canvas. Give your first story a little motion.</p>
+    <Link href="/dashboard/create-new" className={s.primary}>Make your first film <ArrowUpRight aria-hidden="true" /></Link>
+  </div>;
 }

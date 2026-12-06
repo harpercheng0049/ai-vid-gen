@@ -1,25 +1,18 @@
 "use client";
-import React, { useContext } from "react";
-import Image from "next/image";
+import { useContext } from "react";
+import Link from "next/link";
+import { Clapperboard, Coins } from "lucide-react";
 import { UserButton } from "@clerk/nextjs";
 import { UserDetailContext } from "@/app/_context/UserDetailContext";
-
-export default function Header() {
-  const { userDetail, setUserDetail } = useContext(UserDetailContext);
-
-  return (
-    <div className="fixed top-0 left-0 right-0 z-50 bg-white p-3 px-5 flex items-center justify-between shadow-md">
-      <div className="flex gap-3 items-center">
-        <Image src={"/logo.svg"} alt="logo" width={20} height={20} />
-        <h2 className="font-bold text-xl">Ai Vid Gen</h2>
-      </div>
-      <div className="flex gap-3 items-center">
-        <div className="flex gap-1 items-center">
-          <Image src={"/coin.svg"} width={20} height={20} alt="coin" />
-          <h2>{userDetail?.credits}</h2>
-        </div>
-        <UserButton />
-      </div>
+import s from "@/app/studio.module.css";
+import { clerkAppearance } from "@/app/_components/clerkAppearance";
+export default function Header({ menuTrigger }) {
+  const { userDetail } = useContext(UserDetailContext);
+  return <header className={s.header}>
+    <Link href="/" className={s.brand} aria-label="AI Vid Gen home"><Clapperboard aria-hidden="true" /><span>ai vid gen<b>.</b></span></Link>
+    <div className={s.headerActions}>
+      <Link href="/dashboard/upgrade" className={s.creditPill}><Coins aria-hidden="true" />{userDetail?.credits ?? "—"} credits</Link>
+      <UserButton appearance={clerkAppearance} />{menuTrigger}
     </div>
-  );
+  </header>;
 }
