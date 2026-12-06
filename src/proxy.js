@@ -8,6 +8,6 @@ const handler = clerkMiddleware(async (auth, request) => {
     const { userId } = await auth();
     if (!userId) return NextResponse.json({ error: "Please sign in." }, { status: 401 });
   }
-});
+}, { signInUrl: "/sign-in", signUpUrl: "/sign-up" });
 export default handler;
 export const config = { matcher: ["/dashboard(.*)", "/sign-in(.*)", "/sign-up(.*)", "/api/(.*)"] };

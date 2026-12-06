@@ -93,6 +93,18 @@ export class Repository {
       SELECT id FROM video_jobs WHERE status='queued' OR (status='running' AND lease_until<now())
       ORDER BY created_at FOR UPDATE SKIP LOCKED LIMIT 1) RETURNING *`, [token])).rows[0];
   }
+  async claimForUser(userId, id) {
+    // A request can advance only its owner's chosen job. The lease outlives
+    // the route's 180-second limit, preventing two tabs from generating twice.
+    return (await this.pool.query(`UPDATE video_jobs SET status='running',lease_token=$3,
+      lease_until=now()+interval '4 minutes',updated_at=now()
+      WHERE id=$1 AND user_id=$2 AND (status='queued' OR (status='running' AND lease_until<now()))
+      RETURNING *`, [id, userId, randomUUID()])).rows[0];
+  }
+  async releaseStep(job) {
+    await this.pool.query(`UPDATE video_jobs SET status='queued',lease_token=null,lease_until=null,updated_at=now()
+      WHERE id=$1 AND lease_token=$2 AND status='running'`, [job.id, job.lease_token]);
+  }
   async heartbeat(id, token) {
     const result = await this.pool.query("UPDATE video_jobs SET lease_until=now()+interval '2 minutes' WHERE id=$1 AND lease_token=$2 AND status='running' RETURNING id", [id, token]);
     if (!result.rows.length) throw new AppError(409, "Worker lease lost.");

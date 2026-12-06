@@ -30,13 +30,18 @@ export default function CreateNew() {
     const controller = new AbortController();
     async function refresh() {
       try {
-        const latest = await api("/api/jobs", { signal: controller.signal });
+        let latest = await api("/api/jobs", { signal: controller.signal });
         if (stopped) return;
         setJob(latest);
+        if (latest && ["queued", "running"].includes(latest.status)) {
+          latest = await api(`/api/jobs/${latest.id}/advance`, { method: "POST", signal: controller.signal });
+          if (stopped) return;
+          setJob(latest);
+        }
         setUserDetail(await api("/api/account", { signal: controller.signal }));
       } catch (error) { if (!stopped) setError(error.message); }
       finally {
-        if (!stopped) { setRestoring(false); timer = setTimeout(refresh, 3000); }
+        if (!stopped) { setRestoring(false); timer = setTimeout(refresh, 2000); }
       }
     }
     refresh();
@@ -78,7 +83,7 @@ export default function CreateNew() {
         {job.status === "failed" ? "This film needs another take" : stages[job.stage] || "Working on your film"}</h2>
       {active && <><div className={s.progress} aria-hidden="true">{Object.keys(stages).map((stage, index) =>
         <span key={stage} data-done={index <= Object.keys(stages).indexOf(job.stage)} />)}</div>
-        <p className={s.muted}>You can leave this page and return later. Your progress is saved.</p></>}
+        <p className={s.muted}>Keep this page open while your film is created. If you leave, return here to continue from the saved steps.</p></>}
       {job.status === "failed" && <><p className={s.muted}>{job.error}</p><p className={s.muted}>Your credits were refunded. Retrying costs {VIDEO_COST} credits and reuses completed steps.</p>
         <button className={s.secondary} onClick={retry} disabled={submitting || (userDetail?.credits ?? 0) < VIDEO_COST}>Retry film</button></>}
       {job.status === "completed" && <button className={s.secondary} onClick={() => setPlayVideo(true)}>Preview and download <ArrowUpRight aria-hidden="true" /></button>}

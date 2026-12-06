@@ -12,7 +12,8 @@ try {
     child.once("exit", () => reject(new Error("Server exited before startup.")));
   });
   const cases = [["/", "GET", 200], ["/sign-in", "GET", 200], ["/sign-up", "GET", 200], ["/api/account", "GET", 401], ["/api/videos/1", "GET", 401],
-    ["/api/jobs", "POST", 401], ["/api/media/00000000-0000-4000-8000-000000000000/video.mp4", "GET", 401]];
+    ["/api/jobs", "POST", 401], ["/api/jobs/00000000-0000-4000-8000-000000000000/advance", "POST", 401],
+    ["/api/media/00000000-0000-4000-8000-000000000000/video.mp4", "GET", 401]];
   for (const [route, method, expected] of cases) {
     const response = await fetch(`http://localhost:${port}${route}`, { method, redirect: "manual", signal: AbortSignal.timeout(10000) });
     assert.equal(response.status, expected, `${method} ${route}`);

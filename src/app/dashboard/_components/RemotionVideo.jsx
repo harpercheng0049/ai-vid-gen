@@ -1,6 +1,7 @@
 "use client";
 import React from "react";
-import { AbsoluteFill, Sequence, Img, Audio, useCurrentFrame, interpolate } from "remotion";
+import { AbsoluteFill, Sequence, Img, useCurrentFrame, interpolate } from "remotion";
+import { Audio } from "@remotion/media";
 import { FPS, getSceneFrames } from "../../../lib/video-contract.mjs";
 
 export default function RemotionVideo(props) {
