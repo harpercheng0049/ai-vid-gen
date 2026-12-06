@@ -1,76 +1,111 @@
 # 開發、驗證與部署
 
-## 啟動
+## 啟動與生成方式
 
-使用 Node.js 22.13 以上版本。先 `npm ci`，依照 `.env.example` 設定 `.env.local`，再執行：
+使用 Node.js 22.13 以上版本。先 `npm ci`，依 `.env.example` 設定 `.env.local`，再執行：
 
 ```powershell
 npm run db:migrate
 npm run dev
 ```
 
-另開終端機執行：
+開啟 http://localhost:3000，以 Clerk 登入並驗證主要 email。只啟動 Next.js 即可，不再需要 `npm run worker`、Docker 或 Vercel Daemons。正式環境使用 `npm run build`、`npm start`，或交由 Vercel 部署網站。
 
-```powershell
-npm run worker
-```
+建立影片時保持 create-new 頁面開啟，頁面逐步 POST `/api/jobs/[id]/advance`；一次請求只做一個階段、一張圖片或一段旁白。離開頁面會停止後續請求，正在執行的請求可能完成並保存。回到建立頁面會接續。單次請求上限 180 秒，Vercel Hobby 需啟用 Fluid compute；沒有請求結束後仍持續執行的背景流程。
 
-開啟 http://localhost:3000，使用 Clerk 登入並驗證主要 email。沒有啟動 worker 時，工作會保留為 queued，啟動後繼續執行。正式環境使用 `npm run build`、`npm start`，並以程序管理工具持續執行 worker。
+新影片先保存素材與時間軸，點擊下載才在瀏覽器匯出 MP4。請使用最新版桌面 Chrome／Edge；不支援時會顯示提示，不會改用付費匯出服務。關閉匯出視窗會取消，完成的 MP4 直接下載到使用者裝置，不再上傳雲端。舊影片已有的 MP4 仍可下載；更早期的外部素材影片保留預覽，不透過新代理匯出。
 
-## 環境設定
+## 環境變數盤點（2026-12-06）
 
-- `DATABASE_URL`：只存在伺服器的 Neon PostgreSQL 連線字串。舊的 `NEXT_PUBLIC_DRIZZLE_DATABASE_URL` 不再使用。
-- `GEMINI_API_KEY`、`GEMINI_MODEL`：Google GenAI SDK。模型必須仍受服務支援；不再使用 Gemini 1.5 或共用聊天歷史。
-- `GOOGLE_API_KEY`：選填。留空時，Google TTS 使用 Application Default Credentials（ADC）。本機可執行 `gcloud auth application-default login` 和 `gcloud auth application-default set-quota-project YOUR_PROJECT_ID`；雲端應使用執行環境的服務身分。須啟用 Cloud Text-to-Speech API 與專案帳務。
-- `ASSEMBLYAI_API_KEY`、`ASSEMBLYAI_MODELS`：使用有逾時限制的 REST 呼叫；預設固定 `universal-2`。依官方相容性設定模型清單，避免無意改變模型與費用。
-- `IMAGE_PROVIDER=cloudflare`（預設）：透過伺服器 REST API 呼叫固定模型 `@cf/black-forest-labs/flux-1-schnell`，使用 4 steps。設定 `CLOUDFLARE_ACCOUNT_ID`、`CLOUDFLARE_API_TOKEN`，Token 僅需目標帳戶的 Workers AI 權限。金鑰只存在伺服器。
-- Cloudflare Workers Free 每日有 10,000 Neurons 免費額度，台灣時間上午 8 點重置；額度不足時請求失敗，工作退款並保留完成步驟，不會自動改用 Replicate。Workers Paid 超額可能計費，應在 Cloudflare 訂閱頁確認方案。規則來源：https://developers.cloudflare.com/workers-ai/platform/pricing/ 。其他語音／字幕／腳本服務另計。
-- `IMAGE_PROVIDER=replicate`：選用舊圖片供應商，需 `REPLICATE_API_TOKEN`、`REPLICATE_MODEL`；模型必須包含固定版本雜湊。只有明確選擇此值才使用 Replicate，沒有自動付費備援。
-- `APP_ORIGIN`：部署網站的完整 origin（包含通訊協定與連接埠），用於寫入請求的來源驗證。建立／重試影片必須帶相符的 `Origin`；缺少、`null` 或跨站來源會回傳 403。瀏覽器會自動提供此標頭；命令列用戶端需明確設定。更換本機連接埠或部署網域後，須同步更新這個設定並重啟網站。
-- `MEDIA_STORAGE=local`、`MEDIA_DIR`：預設素材存放於私有 `.data/media`，只能透過登入後的擁有者 API 讀取。web 與 worker 必須共用同一個持久化磁碟。
-- `MEDIA_STORAGE=firebase`：選用 Firebase Admin，需 `FIREBASE_STORAGE_BUCKET` 與 ADC 身分的儲存權限。此模式仍透過後端檢查擁有者後提供素材，不依賴公開寫入規則。
+依據目前程式、Clerk SDK 自動讀取及本機變數名稱盤點。沒有讀取或刪除 Vercel 秘密值。**先部署新版並驗證，再清除舊雲端設定**，避免影響仍在使用舊版的 Production。Production／Preview 的 origin、資料庫、桶名及金鑰應依用途分開配置。
 
-**不要把 Node worker 放在會任意結束的短時限 serverless request 中。** Vercel 等平台的 web 可分開部署，但 worker 必須是持續運行的服務；若 web/worker 沒有共享磁碟，必須使用 Firebase 儲存並先驗證權限。新版本已移除舊的四個可分別呼叫的生成 API，統一透過 `/api/jobs` 排程與扣點。
+採 Cloudflare 圖片、Google TTS API key、Firebase JSON 憑證的 Vercel Production，保留以下 **12 個**設定即可：
 
-## 資料與費用
+| 變數 | 實際用途 |
+| --- | --- |
+| `DATABASE_URL` | 伺服器資料庫連線 |
+| `CLERK_SECRET_KEY` | 後端登入驗證 |
+| `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` | Clerk 前端公開識別碼，可公開 |
+| `APP_ORIGIN` | 寫入請求來源驗證；正式站填完整 HTTPS origin，不含路徑 |
+| `GEMINI_API_KEY` | 生成腳本與圖片提示詞 |
+| `GEMINI_MODEL` | 明確選定模型，不在程式更新時默默更換 |
+| `GOOGLE_API_KEY` | Google TTS 配音；另配 ADC 時才可省略 |
+| `ASSEMBLYAI_API_KEY` | 字幕辨識，並非語音合成 |
+| `CLOUDFLARE_ACCOUNT_ID` | Cloudflare 帳戶識別碼 |
+| `CLOUDFLARE_API_TOKEN` | Workers AI 圖片生成 |
+| `FIREBASE_STORAGE_BUCKET` | 素材桶名，不含 gs://；有桶名即自動選 Firebase |
+| `FIREBASE_SERVICE_ACCOUNT_JSON` | 後端存取儲存桶，並非 Worker 專用，仍需保留 |
 
-Migration 只新增表格、欄位和索引，不刪除舊資料。新用戶給 30 點；已驗證 email 的舊用戶首次登入時沿用原點數與影片。若有重複舊用戶，會拒絕自動合併，需人工確認資料。
+### 新版部署驗證後可移除
 
-每支影片預扣 10 點，同一帳號最多一個進行中工作、每小時最多五次嘗試。完成不再扣點；失敗只退款一次。工作重試會重新預扣 10 點，並重用已存腳本、語音、字幕、圖片及匯出結果。
+| 變數 | 原因／條件 |
+| --- | --- |
+| `NEXT_PUBLIC_DRIZZLE_DATABASE_URL` | 已改成伺服器 DATABASE_URL |
+| `NEXT_PUBLIC_GEMINI_API_KEY` | 已改成伺服器 GEMINI_API_KEY |
+| `NEXT_PUBLIC_FIREBASE_API_KEY` | 已移除 Firebase 用戶端 SDK；Admin 不讀此值 |
+| `CAPTION_API` | 已改成 ASSEMBLYAI_API_KEY |
+| `NEXT_PUBLIC_CLERK_SIGN_IN_URL`、`NEXT_PUBLIC_CLERK_SIGN_UP_URL` | 路徑固定於 ClerkProvider 與 middleware |
+| `NEXT_PUBLIC_CLERK_SIGN_IN_FALLBACK_REDIRECT_URL`、`NEXT_PUBLIC_CLERK_SIGN_UP_FALLBACK_REDIRECT_URL` | 已在 ClerkProvider 指向 /dashboard |
+| `IMAGE_PROVIDER` | 未設定即 Cloudflare；只有切換供應商才需保留 |
+| `ASSEMBLYAI_MODELS` | 未設定即 universal-2；有自訂值才保留 |
+| `MEDIA_STORAGE` | 有桶名即 Firebase；不需強制覆寫時可省略 |
+| `MEDIA_DIR` | 僅本機使用，Vercel Firebase 不使用 |
+| `REPLICATE_API_TOKEN`、`REPLICATE_MODEL` | Cloudflare 模式不使用；明確切回 Replicate 才需要 |
 
-Worker 每 30 秒更新兩分鐘租約；程序中斷後，其他 worker 可以接手過期工作。失去租約的 worker 無法更新工作、完成影片或退款。
+`TTS_VOICE` 是選填功能：不設定時為英文 NEUTRAL，自訂聲音才填。`GOOGLE_APPLICATION_CREDENTIALS` 是 ADC 檔案路徑，不接受 JSON 全文，也不能在 Vercel 填本機 Windows 路徑。現行 API key + JSON 方案不需要它。不要因應用程式沒有直接引用而誤刪 SDK 自動讀取的設定，例如 Clerk 的兩個 key。
 
-應用內扣點具冪等性；**外部供應商費用不能保證 exactly-once**。如果程序在外部請求成功、尚未儲存 provider ID 的極短區間中斷，重試可能再次計費。不要自動無限重試付費生成；排查供應商紀錄後再重試。
+### 儲存與秘密值
 
-舊影片保留原本外部素材 URL，可預覽但沒有新的 MP4 下載。新影片預覽與 MP4 為 9:16；Cloudflare 模型未提供本專案可用的尺寸參數，原始圖片依實際回傳保存為 JPEG／PNG，顯示時以 cover 裁切至 9:16。提示詞應讓主體置中。各場景以該段旁白的實際音訊長度排列。15／30／45 秒是腳本目標，最終長度以合成旁白為準。
+本機沒有桶名時使用私有 `.data/media`，有桶名時自動選 Firebase。選填 `MEDIA_STORAGE=local|firebase` 可覆寫，`MEDIA_DIR` 可更換本機位置。Vercel 會拒絕本機儲存，避免把素材寫進暫存檔案系統。
 
-切換圖片供應商後需重啟 web 與 worker。已保存的圖片、腳本、語音及字幕會沿用；選擇 Cloudflare 時，未完成場景的舊 Replicate prediction ID 不會再查詢。Cloudflare 同步回傳圖片，儲存圖片後才寫入 checkpoint；若程序在兩者之間中斷，重試可能再次消耗生成額度。
+`FIREBASE_SERVICE_ACCOUNT_JSON` 在 Vercel 設為伺服器 Secret，貼入下載 JSON 全文，不額外加引號、不加 NEXT_PUBLIC_ 前綴。專用服務帳戶僅在目標桶授予 Storage Object User（roles/storage.objectUser）。未填／空白時沿用 ADC，內容無效則直接失敗，不回退其他身分；錯誤不回傳私鑰。此設定只用於儲存，不取代 TTS 的 API key／ADC。
+
+素材透過後端驗證擁有者後讀取，不需公開寫入規則。完整下載與 Range 使用串流，不先把大型媒體完整載入記憶體。切換儲存方式不會搬移以前的檔案；若要保留本機生成影片，需另安排素材遷移。
+
+`npm run check:env` 只列本機名稱、存在與否及分類，不列印秘密值、不連線 Vercel。加 `-- --production` 可檢查是否補齊正式站 origin／桶名；這不是服務登入或雲端權限實測。
+
+## 費用與資料
+
+新版沒有常駐 Worker 主機費。Vercel Functions、AI API、資料庫及 Firebase 各有額度與計費規則，不代表整個專案無限量免費。Remotion 匯出適用個人免費授權，不需新增 license key。[Remotion 授權](https://www.remotion.dev/pricing)、[瀏覽器匯出](https://www.remotion.dev/docs/client-side-rendering)、[Vercel 請求時間限制](https://vercel.com/docs/functions/limitations)。
+
+Cloudflare 固定使用 FLUX.1 Schnell、4 steps。Workers Free 額度依[官方價格頁](https://developers.cloudflare.com/workers-ai/platform/pricing/)；不足時工作失敗並退款，不自動切換付費圖片服務。腳本、語音與字幕另計。
+
+Migration 只新增表格、欄位及索引，不刪舊資料。新帳號給 30 點，已驗證 email 的舊帳號沿用點數與影片，重複舊帳號拒絕自動合併。每支影片預扣 10 點，每帳號最多一個進行中工作、每小時最多五次嘗試；失敗只退款一次，重試重新預扣並沿用完成階段。
+
+每步取得 4 分鐘鎖定，兩個分頁不會同時執行同一步。正常完成立即釋放；請求被強制終止後，回到建立頁面會在鎖定到期後接續。舊請求不能覆寫新請求的進度或退款。**不要再啟動先前版本的常駐 worker。**
+
+應用扣點具冪等性，但外部費用不能保證 exactly-once。供應商請求成功、尚未保存 checkpoint 時若中斷，重試可能再次計費。不要無限重試付費生成。關閉頁面不會撤銷已送出的供應商請求。
+
+影片為 9:16、720p、30fps，圖片以 cover 裁切，主體應置中。場景以旁白實際長度排列，15／30／45 秒是腳本目標。切換圖片供應商後重新部署；保存的素材會沿用，Cloudflare 不使用舊 Replicate prediction ID。
 
 ## 驗證
 
 ```powershell
+npm run check:env
 npm run lint
 npm test
 npm run build
 npm run check:secrets
 npm run test:http
-npm run check:services
-npm run test:database
-npm run test:render
-npm run test:pipeline
-npm audit
+npm run test:browser-export
 ```
 
-`npm test` 使用隔離的 PGlite PostgreSQL 引擎和測試素材，不呼叫付費 AI。`test:database` 在真實資料庫建立隨機 `verify_...` schema，測試並行扣點／退款後刪除，只應對你有管理權限的資料庫執行。`check:services` 只查連線、模型及聲音清單，不生成內容。
+`npm test` 使用隔離 PGlite 與假 AI 回應，不呼叫付費 AI；涵蓋逐步生成、跨帳號拒絕、重複分頁鎖定、退款、續作、串流與 Range。`test:browser-export` 使用獨立無介面瀏覽器及一秒素材，驗證真正瀏覽器匯出，不載入 .env 或呼叫正式服務。esbuild 僅在記憶體編譯，影片輸出到 `.data/verification/browser-export/smoke.mp4`。
 
-`test:render` 會使用 Remotion 附帶的 Chromium、ffmpeg 將一秒測試音訊和圖片轉成 MP4，寫入 `.data/verification/smoke.mp4`；不呼叫 AI。若安全軟體攔截，先查明警告原因，不要停用防護。2026-11-29 已完成匯出與完整解碼檢查。
+`test:render` 與 `test:pipeline` 保留為舊伺服器匯出的本機診斷工具，使用 Remotion Chromium／ffmpeg，不是部署要求，也不會自動啟動。`check:services` 只查服務存取及模型／聲音清單；`test:database` 在真實資料庫建立隨機測試 schema，測完刪除，只應對有管理權限的資料庫執行。
 
-`test:pipeline` 使用隔離的 PGlite 資料庫、兩個測試帳號、假 AI 回應及真實本機儲存／Remotion 匯出，串接建立工作、扣點、領取工作、處理素材、完成紀錄與下載處理。驗證其他帳號拒絕讀取、未完成素材不可下載及 Range 回應，輸出 `.data/verification/pipeline.mp4`。此測試直接呼叫正式下載處理函式；Clerk 登入與實際 HTTP 由登入後的瀏覽器驗證及 `test:http` 分別檢查，沒有新增測試登入捷徑。
+本機使用 localhost，避免 Clerk 在 127.0.0.1 與 localhost 間重導；更換連接埠時同步調整 APP_ORIGIN。ws 保留為 Node.js 外部套件。防毒攔截時查明路徑與原因，不需為一般網站使用關閉防毒。
 
-本機若指定 hostname，請使用 `localhost`，並以 `http://localhost:3000` 開啟網站。Clerk 的本機 URL 正規化可能使 `127.0.0.1` 與 `localhost` 不一致而造成登入路由轉送逾時。正式建置將 `ws` 保留為 Node.js 外部套件，避免打包其選用原生模組後出現 `mask is not a function`。
+## 刪除影片
+
+影片預覽視窗內的 Delete 會先要求確認；刪除不可復原，也不退還生成點數。API 僅接受同來源且已登入的擁有者操作。刪除資料列並撤銷媒體 API 存取後，清理該工作的音訊、圖片與既有 MP4；保留工作識別與嘗試紀錄，避免重設額度。無須新增資料庫 migration 或環境變數。
+
+舊版只有外部素材網址、沒有 jobId 的影片僅移除影片紀錄，不刪除外部檔案或已下載的本機副本。如果儲存服務清理失敗，介面會告知檔案殘留但應用程式已禁止存取；沒有背景清理 Worker，維護者須核對已標記 `result.deleted=true` 的工作，再手動清理其同名儲存目錄。不要依外部 URL 刪除任意物件。
+
+`npm run test:browser-delete` 使用隔離瀏覽器與模擬 API 驗證取消、錯誤重試、重複點擊防護與列表更新，不讀取帳戶憑證或刪除真實影片。
 
 ## 憑證外洩處理
 
-舊程式曾把資料庫連線字串打包到前端，且 `drizzle.config.js` 曾包含憑證。刪除目前程式碼不會刪除 Git 歷史或舊部署快取：必須在 Neon 輪替該角色密碼、更新本機與所有部署環境，並移除舊的公開部署產物。不要將密碼或服務帳號 JSON 提交到 Git。
+舊版曾把資料庫連線字串打包到前端，drizzle.config.js 歷史也曾包含憑證。刪除目前程式或變數不會刪除 Git 歷史與舊部署；須輪替失效憑證並處理舊公開部署。不要提交服務帳戶 JSON、私鑰或密碼。
 
-目前進度、完成證據及外部阻礙都記錄於 `TASKS.md`。
+目前進度與驗證證據記錄於 TASKS.md；尚未驗證的雲端權限與正式部署不可視為完成。
