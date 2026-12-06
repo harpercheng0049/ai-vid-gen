@@ -47,8 +47,22 @@ export class Repository {
     if (!job) throw new AppError(404, "Job not found.");
     return job;
   }
+  async deleteVideo(userId, id) {
+    return this.transaction(async c => {
+      const video = (await c.query('SELECT * FROM "videoData" WHERE "ownerId"=$1 AND id=$2 FOR UPDATE', [userId, id])).rows[0];
+      if (!video) throw new AppError(404, "Video not found.");
+      if (video.jobId) {
+        const job = (await c.query("SELECT * FROM video_jobs WHERE id=$1 AND user_id=$2 FOR UPDATE", [video.jobId, userId])).rows[0];
+        if (!job || job.status !== "completed") throw new AppError(409, "This video cannot be deleted while processing.");
+        // Keep attempt history and request keys so deletion cannot reset quotas or charge again.
+        await c.query("UPDATE video_jobs SET result=$2,updated_at=now() WHERE id=$1", [job.id, JSON.stringify({ deleted: true })]);
+      }
+      await c.query('DELETE FROM "videoData" WHERE "ownerId"=$1 AND id=$2', [userId, id]);
+      return video;
+    });
+  }
   async latestJob(userId) {
-    return (await this.pool.query("SELECT * FROM video_jobs WHERE user_id=$1 ORDER BY updated_at DESC LIMIT 1", [userId])).rows[0] ?? null;
+    return (await this.pool.query("SELECT * FROM video_jobs WHERE user_id=$1 AND result->>'deleted' IS DISTINCT FROM 'true' ORDER BY updated_at DESC LIMIT 1", [userId])).rows[0] ?? null;
   }
   async checkQuota(c, userId) {
     const account = (await c.query("SELECT * FROM accounts WHERE id=$1 FOR UPDATE", [userId])).rows[0];

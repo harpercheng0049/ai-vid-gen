@@ -15,6 +15,7 @@
     "check:secrets": "node scripts/check-client-secrets.mjs",
     "check:env": "node scripts/check-env.mjs",
     "test:browser-export": "node --import ./scripts/register-server.mjs scripts/browser-export-smoke.mjs",
+    "test:browser-delete": "node scripts/browser-delete-smoke.mjs",
     "check:services": "node --import ./scripts/register-server.mjs scripts/check-services.mjs",
     "test:database": "node --import ./scripts/register-server.mjs scripts/database-smoke.mjs"
   },

@@ -9,7 +9,7 @@ export async function serveMedia(request, params, account, { repository, storage
   requestIdSchema.parse(jobId);
   if (!/^(audio\.wav|image-[0-5]\.(png|jpg)|video\.mp4)$/.test(file)) throw new AppError(404, "Media not found.");
   const job = await repository.job(account.id, jobId);
-  if (job.status !== "completed") throw new AppError(404, "Media is not ready.");
+  if (job.status !== "completed" || job.result?.deleted) throw new AppError(404, "Media is not ready.");
   const key = `${jobId}/${file}`;
   let bytes, size;
   try {

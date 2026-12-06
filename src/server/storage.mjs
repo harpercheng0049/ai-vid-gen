@@ -1,5 +1,5 @@
 import "server-only";
-import { mkdir, readFile, writeFile, rename, stat } from "node:fs/promises";
+import { mkdir, readFile, writeFile, rename, stat, unlink } from "node:fs/promises";
 import { createReadStream } from "node:fs";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
@@ -64,6 +64,21 @@ export class MediaStorage {
     const filename = safeStoragePath(this.root, key);
     if (this.cloud) return (await (await this.bucket()).file(key).download())[0];
     return readFile(filename);
+  }
+  async deleteJob(id) {
+    // Only exact files in this job's generated namespace; never follow external URLs
+    // or recursively delete a directory derived from user input.
+    if (!/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/.test(id)) throw new AppError(400, "Invalid media path.");
+    const files = ["audio.wav", "video.mp4", ...Array.from({ length: 6 }, (_, i) =>
+      [`scene-${i}.wav`, `image-${i}.png`, `image-${i}.jpg`]).flat()];
+    const bucket = this.cloud ? await this.bucket() : null;
+    const results = await Promise.allSettled(files.map(async file => {
+      const key = `${id}/${file}`;
+      const filename = safeStoragePath(this.root, key);
+      if (bucket) await bucket.file(key).delete({ ignoreNotFound: true });
+      else await unlink(filename).catch(error => { if (error.code !== "ENOENT") throw error; });
+    }));
+    if (results.some(result => result.status === "rejected")) throw new Error("Some media files could not be removed.");
   }
   async size(key) {
     const filename = safeStoragePath(this.root, key);

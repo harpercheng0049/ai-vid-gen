@@ -11,6 +11,7 @@ import s from "@/app/studio.module.css";
 export default function Dashboard() {
   const [videoList, setVideoList] = useState([]);
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
   const [loading, setLoading] = useState(true);
   const { user } = useUser();
   useEffect(() => {
@@ -34,6 +35,10 @@ export default function Dashboard() {
     {loading && <p role="status" className={s.loading}>Gathering your stories…</p>}
     {error && <p role="alert" className={s.error}>{error}</p>}
     {!loading && !error && videoList.length === 0 && <EmptyState />}
-    <VideoList videoList={videoList} />
+    {notice && <p role="status" className={s.muted}>{notice}</p>}
+    <VideoList videoList={videoList} onDeleted={({ id, cleanupPending }) => {
+      setVideoList(current => current.filter(video => video.id !== id));
+      setNotice(cleanupPending ? "Film deleted. Some stored files could not be removed, but they are no longer accessible through this app." : "Film deleted.");
+    }} />
   </div>;
 }

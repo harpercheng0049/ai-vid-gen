@@ -6,7 +6,7 @@ import RemotionVideo from "./RemotionVideo";
 import PlayerDialog from "./PlayerDialog";
 import { FPS, WIDTH, HEIGHT, getDurationFrames } from "@/lib/video-contract.mjs";
 import s from "@/app/studio.module.css";
-export default function VideoList({ videoList }) {
+export default function VideoList({ videoList, onDeleted }) {
   const [openPlayDialog, setOpenPlayDialog] = useState(false);
   const [videoId, setVideoId] = useState();
   return <div className={s.videoGrid}>
@@ -19,6 +19,6 @@ export default function VideoList({ videoList }) {
       </div>
       <div className={s.videoMeta}><strong>Film {String(video.id).padStart(2, "0")}</strong><span>{Math.round(getDurationFrames(video) / FPS)}s · Portrait</span></div>
     </button>)}
-    <PlayerDialog playVideo={openPlayDialog} videoId={videoId} onClose={() => setOpenPlayDialog(false)} />
+    <PlayerDialog playVideo={openPlayDialog} videoId={videoId} onClose={() => setOpenPlayDialog(false)} onDeleted={onDeleted} />
   </div>;
 }

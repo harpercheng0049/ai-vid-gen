@@ -19,6 +19,7 @@ export default function CreateNew() {
   const [restoring, setRestoring] = useState(true);
   const [error, setError] = useState("");
   const [playVideo, setPlayVideo] = useState(false);
+  const [notice, setNotice] = useState("");
   const { userDetail, setUserDetail } = useContext(UserDetailContext);
   const pending = useRef(null);
   const submitLock = useRef(false);
@@ -77,6 +78,7 @@ export default function CreateNew() {
       <h1 className={s.title}>A small idea. <em>Your next film.</em></h1>
       <p className={s.muted}>You bring the imagination. We bring it to the screen.</p></div></div>
     {error && <p role="alert" className={s.error}>{error}</p>}
+    {notice && <p role="status" className={s.muted}>{notice}</p>}
     {restoring && <p role="status" className={s.loading}>Checking your latest film…</p>}
     {job && <section className={s.job} aria-live="polite">
       <h2 className={s.jobHeading}>{job.status === "failed" ? <CircleAlert /> : job.status === "completed" ? <CheckCircle2 /> : <Clapperboard />}
@@ -86,7 +88,7 @@ export default function CreateNew() {
         <p className={s.muted}>Keep this page open while your film is created. If you leave, return here to continue from the saved steps.</p></>}
       {job.status === "failed" && <><p className={s.muted}>{job.error}</p><p className={s.muted}>Your credits were refunded. Retrying costs {VIDEO_COST} credits and reuses completed steps.</p>
         <button className={s.secondary} onClick={retry} disabled={submitting || (userDetail?.credits ?? 0) < VIDEO_COST}>Retry film</button></>}
-      {job.status === "completed" && <button className={s.secondary} onClick={() => setPlayVideo(true)}>Preview and download <ArrowUpRight aria-hidden="true" /></button>}
+      {job.status === "completed" && job.videoId && <button className={s.secondary} onClick={() => setPlayVideo(true)}>Preview and download <ArrowUpRight aria-hidden="true" /></button>}
     </section>}
     <div className={s.createGrid}>
       <fieldset disabled={!!active || submitting || restoring} className={s.form}>
@@ -107,6 +109,9 @@ export default function CreateNew() {
         {userDetail && userDetail.credits < VIDEO_COST && <p className={s.muted}>You need {VIDEO_COST} credits to create a film. Credit purchases are not available yet.</p>}
       </aside>
     </div>
-    <PlayerDialog playVideo={playVideo} videoId={job?.videoId} onClose={() => setPlayVideo(false)} />
+    <PlayerDialog playVideo={playVideo} videoId={job?.videoId} onClose={() => setPlayVideo(false)} onDeleted={({ cleanupPending }) => {
+      setJob(null);
+      setNotice(cleanupPending ? "Film deleted. Some stored files could not be removed, but they are no longer accessible through this app." : "Film deleted.");
+    }} />
   </div>;
 }
