@@ -47,8 +47,22 @@ export class Repository {
     if (!job) throw new AppError(404, "Job not found.");
     return job;
   }
+  async deleteVideo(userId, id) {
+    return this.transaction(async c => {
+      const video = (await c.query('SELECT * FROM "videoData" WHERE "ownerId"=$1 AND id=$2 FOR UPDATE', [userId, id])).rows[0];
+      if (!video) throw new AppError(404, "Video not found.");
+      if (video.jobId) {
+        const job = (await c.query("SELECT * FROM video_jobs WHERE id=$1 AND user_id=$2 FOR UPDATE", [video.jobId, userId])).rows[0];
+        if (!job || job.status !== "completed") throw new AppError(409, "This video cannot be deleted while processing.");
+        // Keep attempt history and request keys so deletion cannot reset quotas or charge again.
+        await c.query("UPDATE video_jobs SET result=$2,updated_at=now() WHERE id=$1", [job.id, JSON.stringify({ deleted: true })]);
+      }
+      await c.query('DELETE FROM "videoData" WHERE "ownerId"=$1 AND id=$2', [userId, id]);
+      return video;
+    });
+  }
   async latestJob(userId) {
-    return (await this.pool.query("SELECT * FROM video_jobs WHERE user_id=$1 ORDER BY updated_at DESC LIMIT 1", [userId])).rows[0] ?? null;
+    return (await this.pool.query("SELECT * FROM video_jobs WHERE user_id=$1 AND result->>'deleted' IS DISTINCT FROM 'true' ORDER BY updated_at DESC LIMIT 1", [userId])).rows[0] ?? null;
   }
   async checkQuota(c, userId) {
     const account = (await c.query("SELECT * FROM accounts WHERE id=$1 FOR UPDATE", [userId])).rows[0];
@@ -92,6 +106,18 @@ export class Repository {
       lease_until=now()+interval '2 minutes',updated_at=now() WHERE id=(
       SELECT id FROM video_jobs WHERE status='queued' OR (status='running' AND lease_until<now())
       ORDER BY created_at FOR UPDATE SKIP LOCKED LIMIT 1) RETURNING *`, [token])).rows[0];
+  }
+  async claimForUser(userId, id) {
+    // A request can advance only its owner's chosen job. The lease outlives
+    // the route's 180-second limit, preventing two tabs from generating twice.
+    return (await this.pool.query(`UPDATE video_jobs SET status='running',lease_token=$3,
+      lease_until=now()+interval '4 minutes',updated_at=now()
+      WHERE id=$1 AND user_id=$2 AND (status='queued' OR (status='running' AND lease_until<now()))
+      RETURNING *`, [id, userId, randomUUID()])).rows[0];
+  }
+  async releaseStep(job) {
+    await this.pool.query(`UPDATE video_jobs SET status='queued',lease_token=null,lease_until=null,updated_at=now()
+      WHERE id=$1 AND lease_token=$2 AND status='running'`, [job.id, job.lease_token]);
   }
   async heartbeat(id, token) {
     const result = await this.pool.query("UPDATE video_jobs SET lease_until=now()+interval '2 minutes' WHERE id=$1 AND lease_token=$2 AND status='running' RETURNING id", [id, token]);

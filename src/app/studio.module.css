@@ -42,6 +42,11 @@
 .sectionHeading span { font-size: 11px; color: #a4a6a8; }
 .videoGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 24px; }
 .videoCard { text-align: left; cursor: pointer; min-width: 0; color: #f3f0e9; }
+.deleteFilm { color: #e7a294; }
+.deleteFilm:hover { color: #ffbcaa; }
+.dialog.deleteDialog { max-width: 440px; }
+.danger { background: #b84639; color: white; }
+.danger:hover:not(:disabled) { background: #cb5345; }
 .thumbnail { overflow: hidden; border-radius: 9px; position: relative; background: #1d2327; border: 1px solid #ffffff1a; aspect-ratio: 9/14; }
 .thumbnail > div:first-child { width: 100% !important; }
 .playBadge { position: absolute; inset: 0; display: grid; place-content: center; background: #00000016; transition: background .2s; }

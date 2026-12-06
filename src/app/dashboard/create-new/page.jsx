@@ -19,6 +19,7 @@ export default function CreateNew() {
   const [restoring, setRestoring] = useState(true);
   const [error, setError] = useState("");
   const [playVideo, setPlayVideo] = useState(false);
+  const [notice, setNotice] = useState("");
   const { userDetail, setUserDetail } = useContext(UserDetailContext);
   const pending = useRef(null);
   const submitLock = useRef(false);
@@ -30,13 +31,18 @@ export default function CreateNew() {
     const controller = new AbortController();
     async function refresh() {
       try {
-        const latest = await api("/api/jobs", { signal: controller.signal });
+        let latest = await api("/api/jobs", { signal: controller.signal });
         if (stopped) return;
         setJob(latest);
+        if (latest && ["queued", "running"].includes(latest.status)) {
+          latest = await api(`/api/jobs/${latest.id}/advance`, { method: "POST", signal: controller.signal });
+          if (stopped) return;
+          setJob(latest);
+        }
         setUserDetail(await api("/api/account", { signal: controller.signal }));
       } catch (error) { if (!stopped) setError(error.message); }
       finally {
-        if (!stopped) { setRestoring(false); timer = setTimeout(refresh, 3000); }
+        if (!stopped) { setRestoring(false); timer = setTimeout(refresh, 2000); }
       }
     }
     refresh();
@@ -72,16 +78,17 @@ export default function CreateNew() {
       <h1 className={s.title}>A small idea. <em>Your next film.</em></h1>
       <p className={s.muted}>You bring the imagination. We bring it to the screen.</p></div></div>
     {error && <p role="alert" className={s.error}>{error}</p>}
+    {notice && <p role="status" className={s.muted}>{notice}</p>}
     {restoring && <p role="status" className={s.loading}>Checking your latest film…</p>}
     {job && <section className={s.job} aria-live="polite">
       <h2 className={s.jobHeading}>{job.status === "failed" ? <CircleAlert /> : job.status === "completed" ? <CheckCircle2 /> : <Clapperboard />}
         {job.status === "failed" ? "This film needs another take" : stages[job.stage] || "Working on your film"}</h2>
       {active && <><div className={s.progress} aria-hidden="true">{Object.keys(stages).map((stage, index) =>
         <span key={stage} data-done={index <= Object.keys(stages).indexOf(job.stage)} />)}</div>
-        <p className={s.muted}>You can leave this page and return later. Your progress is saved.</p></>}
+        <p className={s.muted}>Keep this page open while your film is created. If you leave, return here to continue from the saved steps.</p></>}
       {job.status === "failed" && <><p className={s.muted}>{job.error}</p><p className={s.muted}>Your credits were refunded. Retrying costs {VIDEO_COST} credits and reuses completed steps.</p>
         <button className={s.secondary} onClick={retry} disabled={submitting || (userDetail?.credits ?? 0) < VIDEO_COST}>Retry film</button></>}
-      {job.status === "completed" && <button className={s.secondary} onClick={() => setPlayVideo(true)}>Preview and download <ArrowUpRight aria-hidden="true" /></button>}
+      {job.status === "completed" && job.videoId && <button className={s.secondary} onClick={() => setPlayVideo(true)}>Preview and download <ArrowUpRight aria-hidden="true" /></button>}
     </section>}
     <div className={s.createGrid}>
       <fieldset disabled={!!active || submitting || restoring} className={s.form}>
@@ -102,6 +109,9 @@ export default function CreateNew() {
         {userDetail && userDetail.credits < VIDEO_COST && <p className={s.muted}>You need {VIDEO_COST} credits to create a film. Credit purchases are not available yet.</p>}
       </aside>
     </div>
-    <PlayerDialog playVideo={playVideo} videoId={job?.videoId} onClose={() => setPlayVideo(false)} />
+    <PlayerDialog playVideo={playVideo} videoId={job?.videoId} onClose={() => setPlayVideo(false)} onDeleted={({ cleanupPending }) => {
+      setJob(null);
+      setNotice(cleanupPending ? "Film deleted. Some stored files could not be removed, but they are no longer accessible through this app." : "Film deleted.");
+    }} />
   </div>;
 }
