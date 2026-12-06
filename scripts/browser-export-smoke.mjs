@@ -23,6 +23,12 @@ const server = createServer((request, response) => {
   else { response.writeHead(404); response.end(); }
 });
 await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
+// A different port is a different origin. Deliberately omit CORS headers.
+const legacyServer = createServer((request, response) => {
+  response.writeHead(200, { "Content-Type": "audio/wav", "Content-Length": audio.length });
+  response.end(audio);
+});
+await new Promise(resolve => legacyServer.listen(0, "127.0.0.1", resolve));
 let browser;
 try {
   const executable = process.argv[2] && process.argv[2] !== "--bundled" ? process.argv[2] : null;
@@ -31,6 +37,10 @@ try {
     { browserExecutable: executable, chromeMode: "chrome-for-testing", logLevel: "error" } : { logLevel: "error" });
   const page = await browser.newPage({ context: null, logLevel: "error", indent: false, pageIndex: 0, onBrowserLog: null, onLog: () => {} });
   await page.goto({ url: `http://127.0.0.1:${server.address().port}`, timeout: 30000 });
+  const legacy = await page.evaluate(url => window.runLegacyPreviewSmoke(url), `http://127.0.0.1:${legacyServer.address().port}/audio.wav`);
+  assert.equal(legacy.corsBlocked, true);
+  assert.equal(legacy.nativePlayback, true);
+  console.log(JSON.stringify({ legacyPreview: legacy }));
   const result = await page.evaluate(() => window.runExportSmoke());
   const decoded = await page.evaluate(async () => {
     const url = URL.createObjectURL(window.smokeBlob);
@@ -64,5 +74,5 @@ try {
     audible: decoded.audible, video: "H.264", audio: "AAC", output }));
 } finally {
   await browser?.close({ silent: true });
-  await new Promise(resolve => server.close(resolve));
+  await Promise.all([server, legacyServer].map(item => new Promise(resolve => item.close(resolve))));
 }

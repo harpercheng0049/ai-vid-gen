@@ -1,11 +1,12 @@
 "use client";
 import React from "react";
-import { AbsoluteFill, Sequence, Img, useCurrentFrame, interpolate } from "remotion";
+import { AbsoluteFill, Sequence, Img, Html5Audio, useRemotionEnvironment, useCurrentFrame, interpolate } from "remotion";
 import { Audio } from "@remotion/media";
 import { FPS, getSceneFrames } from "../../../lib/video-contract.mjs";
 
 export default function RemotionVideo(props) {
   const frame = useCurrentFrame();
+  const { isRendering } = useRemotionEnvironment();
   const { script, imageList, audioFileUrl, captions } = props;
   if (!script?.length || !captions?.length || !imageList?.length || !audioFileUrl) return null;
   const scenes = getSceneFrames(props);
@@ -27,6 +28,10 @@ export default function RemotionVideo(props) {
         {words.map((word, i) => <span key={i} style={{ color: groupStart + i === index ? "#fde047" : "white" }}>{word.text}{" "}</span>)}
       </div>}
     </AbsoluteFill>
-    <Audio src={audioFileUrl} />
+    {/* Legacy external audio can play natively without fetch/CORS access.
+        Browser exports still need the WebCodecs-compatible Audio component. */}
+    {!isRendering && /^(https?:)?\/\//i.test(audioFileUrl)
+      ? <Html5Audio src={audioFileUrl} useWebAudioApi={false} pauseWhenBuffering />
+      : <Audio src={audioFileUrl} />}
   </AbsoluteFill>;
 }
