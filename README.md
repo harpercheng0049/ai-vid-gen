@@ -8,8 +8,6 @@
 
 👉 [線上體驗請點此（Vercel 部署連結）](https://ai-vid-gen.vercel.app/)
 
-👉 [查看操作影片（介面與流程請以目前網站為準）](https://www.youtube.com/watch?v=LBcHnhYUzho)
-
 本專案使用系統字體，建置不需要連線下載 Google Fonts。
 
 ## 🎬 功能與體驗流程
