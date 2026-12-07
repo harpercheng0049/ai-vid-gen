@@ -113,4 +113,26 @@
 - [x] lint 與 9 個 production HTTP 路徑檢查通過，未登入 DELETE 回應 401；秘密掃描 54 個前端 JS 為 0 命中。
 - [x] 最終 modal 版本 production build 通過。
 
-使用者已確認本機刪除測試成功。本批變更整理於 `codex/browser-export-and-video-deletion`，依生成與匯出、舊影片播放修正、影片刪除及文件分開提交；尚未 push 或部署到 Vercel。
+使用者已確認本機刪除測試成功。本批變更整理於 `codex/browser-export-and-video-deletion`，依生成與匯出、舊影片播放修正、影片刪除及文件分開提交；此段為當時紀錄，後續部署結果見下節。
+
+## 正式站上線驗收 checklist（2026-12-07）
+
+以下為最新狀態；上方各日期的紀錄保留當時驗證範圍。
+
+- [x] `dev` 合併至 `main` 並推送；提交 `b265a7b`，README 衝突已整合，程式碼與已驗證的 dev 一致。
+- [x] Vercel Production 部署為 Ready／Current，對應 `b265a7b`；Fluid compute 已啟用。
+- [x] 正式站首頁、Clerk 登入、點數及既有影片列表載入正常；抽查外部素材舊片 Film 03 播放時間前進且音訊載入無錯誤。
+- [x] 經使用者同意使用 10 點，生成水彩風格測試片 Film 39；約 75 秒內完成，列表由 12 增至 13 支，餘額由 10 變為 0。
+- [x] 驗證新片雲端素材可載入、預覽顯示圖片與字幕；重新由列表開啟成功。
+- [x] 正式站瀏覽器 MP4 匯出與下載成功：`C:/Users/User/Downloads/ai-video.mp4`，2,046,502 bytes，720×1280，含影像與音軌。15 秒為目標，實際旁白／影片約 9 秒。
+- [x] 發現五筆既有素材圖片載入失敗，且對應圖片仍存在本機 `.data/media`；需核對雲端是否缺檔並補傳。
+- [x] 核對舊影片與本機素材：Film 34–38 與測試片 39 為同一擁有者，工作均完成且未刪除；25 個資料列引用的素材、40,484,528 bytes，雲端全部缺少。清單保存在忽略追蹤的 `.data/verification/cloud-media-plan.json`。
+- [x] 補傳 25 個雲端缺少的舊素材；使用 `ifGenerationMatch: 0` 禁止覆寫，各檔案大小與 MD5 均與本機一致；未刪除本機原檔。臨時修復工具與清單位於忽略追蹤的 `.data/verification`。
+- [x] 正式站逐一開啟 Film 34–38 並啟動播放，五支影片的預覽圖片均完成載入；抽查 Film 37 播放時間前進至 0:16／0:17。
+- [x] 經具體清理確認後刪除 Film 39；列表恢復 12 支，原素材網址回傳 `Media is not ready.`。資料庫影片列為 0、工作 `result.deleted=true`、餘額維持 0；Firebase 該工作 prefix 物件為 0，本機下載 MP4 仍為 2,046,502 bytes。
+- [x] 移除九個舊 Vercel 變數：原八個舊設定加上 `REPLICATE_API_TOKEN`。保留十二個必要設定（包含 Clerk 兩個 key）及 `IMAGE_PROVIDER`、`ASSEMBLYAI_MODELS` 兩個仍被程式讀取的選填設定，共十四個變數。
+- [x] 移除 dev 專用 `APP_ORIGIN`、`GEMINI_MODEL`、`FIREBASE_STORAGE_BUCKET`，以及僅供 All Pre-Production Environments 的 `GOOGLE_API_KEY`。Production 對應設定均保留；未刪除 dev Git 分支。
+- [x] 使用者完成 Vercel 身分驗證後，環境變數清理後的重新部署 `AK4GJYLB1MSU7jBMmjMh6t2gQyd4` 已確認為 Production／Ready／Current，來源為 main `b265a7b`，部署耗時 1 分 49 秒。重新整理正式站後，既有登入狀態有效、餘額 0、影片 12 支、Film 39 不存在；Film 34–38 縮圖均載入，抽查 Film 38 播放至 0:05／0:06，瀏覽器未記錄 error。此次未額外呼叫付費生成，也未重做登出／登入流程。
+- [x] 更新本清單與驗證證據，並補齊 README 的新版功能、架構、部署與使用限制。
+
+刪除 Film 39 與 Vercel 變數前，已列出不可復原的具體項目，使用者回覆「請繼續」後執行。Clerk 仍使用 Development instance，本輪不切換身分系統，避免更換使用者識別。素材補傳範圍限 Film 34–38 的資料庫引用檔案，不包含其他工作或未被影片引用的中間旁白片段。刪除環境變數不會撤銷供應商憑證，也不會移除舊部署內既有設定。
